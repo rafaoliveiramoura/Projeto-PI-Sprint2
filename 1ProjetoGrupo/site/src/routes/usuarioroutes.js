@@ -1,10 +1,9 @@
-const express = require("express");
-const expressrouter = express.Router();
-const { cadastrar, autenticar, autenticarempresa, cadastrarempresa, validarsenha, cdastrarenderço } = require("../controllers/controlersuser.js");
-
-let users = [];
-let empresa = [];
-let endereco = [];
+const express = require("express")
+const expressrouter = express.Router()
+const {cadastrar, autenticar, autenticarempresa, cadastrarempresa, validarsenha, cdastrarenderço} = require("../controlers/controlersuser")
+let users = []
+let empresa = []
+let endereco = []
 
 expressrouter.post("/usuarios/cadastrar", cadastrar);
 expressrouter.post("/usuarios/autenticar", autenticar);

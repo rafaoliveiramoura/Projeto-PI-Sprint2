@@ -18,13 +18,15 @@ app.use(express.static(path.join(__dirname, "../public")));
 const usuarioroutes = require("./routes/usuarioroutes");
 const contatoroutes = require("./routes/contato");
 const dashboardroutes = require("./routes/dashboard");
-const coletaMelRouter = require("./routes/coletaMel");
-const kpiRouter = require("./routes/kpiteste"); 
 
 // Registro das rotas da API
 app.use("/", usuarioroutes);
 app.use("/contato", contatoroutes);
 app.use("/dashboard", dashboardroutes);
+const coletaMelRouter = require("./routes/coletaMel");
+
+app.use("/", usuarioroutes);
+app.use("/contato", contatoroutes);
 app.use("/coletaMel", coletaMelRouter);
 app.use("/kpi", kpiRouter);
 
