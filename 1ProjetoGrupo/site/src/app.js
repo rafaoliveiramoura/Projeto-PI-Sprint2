@@ -21,7 +21,6 @@ const dashboardroutes = require("./routes/dashboard");
 const coletaMelRouter = require("./routes/coletaMel");
 const kpiRouter = require("./routes/kpiteste"); 
 const dashGeralRoutes = require("./routes/dashGeral");
-const coletaMelRouter = require("./routes/coletaMel");
 
 // Registro das rotas da API
 app.use("/", usuarioroutes);
