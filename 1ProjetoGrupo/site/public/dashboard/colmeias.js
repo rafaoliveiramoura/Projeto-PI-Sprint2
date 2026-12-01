@@ -1,14 +1,6 @@
-// =====================================================================
-//  Página "Colmeias" — leituras atuais vindas do banco
-//  Rotas usadas (src/routes/dashboard.js):
-//    GET /dashboard/colmeias/:idEndereco -> última leitura de cada colmeia
-//    GET /dashboard/config/:idEndereco   -> limites configurados
-// =====================================================================
-
 const ID_ENDERECO = sessionStorage.getItem("ID_ENDERECO") || 1;
 const INTERVALO_ATUALIZACAO = 5 * 1000;
 
-// mesmos valores padrão da dashboard (app.js)
 let limites = {
   tempMin: 33,
   tempMax: 36,
@@ -20,7 +12,7 @@ let limites = {
   umidRisco: 85,
 };
 
-let colmeias = []; // [{ id, nome, temp, umid }]
+let colmeias = [];
 
 function buscarJson(url) {
   return fetch(url).then(function (resposta) {
@@ -38,10 +30,6 @@ function numero(valor) {
 function formatar(n) {
   return n.toFixed(1).replace(".", ",").replace(",0", "");
 }
-
-// ---------------------------------------------------------------------
-//  Limites: banco primeiro, depois o que estiver salvo no navegador
-// ---------------------------------------------------------------------
 
 function carregarLimitesSalvos() {
   try {
@@ -74,10 +62,6 @@ function carregarLimitesDoBanco() {
     });
 }
 
-// ---------------------------------------------------------------------
-//  Classificação (mesma regra da dashboard)
-// ---------------------------------------------------------------------
-
 function classificar(temp, umid) {
   const c = limites;
   if (temp === null || umid === null) return "Sem dados";
@@ -98,10 +82,6 @@ function comparar(valor, minimo, maximo, limiteBaixo, limiteAlto, unidade) {
     return `<span class="tag-comparacao comp-amarelo">▲ Atenção · ${formatar(valor - maximo)}${unidade} acima</span>`;
   return `<span class="tag-comparacao comp-verde">Na faixa · ${formatar(minimo)}–${formatar(maximo)}${unidade}</span>`;
 }
-
-// ---------------------------------------------------------------------
-//  Tabela
-// ---------------------------------------------------------------------
 
 function carregarColmeias() {
   return buscarJson(`/dashboard/colmeias/${ID_ENDERECO}`)
@@ -181,7 +161,6 @@ function resetarFiltroDashboard() {
   filtrarTabelaDashboard();
 }
 
-// clicar numa linha abre a colmeia na dashboard (dashboard.html?colmeia=N, N = posição na lista)
 function abrirLinha(evento) {
   const linha = evento.target.closest("tr[data-indice]");
   if (linha) location.href = "dashboard.html?colmeia=" + linha.dataset.indice;
@@ -190,10 +169,6 @@ listaTabelaDashboard.addEventListener("click", abrirLinha);
 listaTabelaDashboard.addEventListener("keydown", function (e) {
   if (e.key === "Enter") abrirLinha(e);
 });
-
-// ---------------------------------------------------------------------
-//  Inicialização
-// ---------------------------------------------------------------------
 
 const filtroDaUrl = new URLSearchParams(location.search).get("filtro");
 if (filtroDaUrl && select_filtro.querySelector(`option[value="${filtroDaUrl}"]`)) {

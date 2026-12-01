@@ -144,31 +144,40 @@ SELECT * FROM vw_kpi_umidade_colmeia WHERE idcolmeia = 1;
 -- KPI 3: Picos de temperatura (máxima, mínima e horários do dia)
 CREATE OR REPLACE VIEW vw_kpi_picos_temperatura AS
 SELECT
-    c.idcolmeia,
-    c.codigo,
-    DATE(cd.dt_hora) AS dia,
-    MAX(cd.temperatura) AS temp_maxima,
+    g.idcolmeia,
+    g.codigo,
+    g.dia,
+    g.temp_maxima,
     (
         SELECT TIME_FORMAT(cd2.dt_hora, '%H:%i')
         FROM coleta_dados cd2
-        WHERE cd2.fksensor = s.idsensor
-          AND DATE(cd2.dt_hora) = DATE(cd.dt_hora)
+        WHERE cd2.fksensor = g.idsensor
+          AND DATE(cd2.dt_hora) = g.dia
         ORDER BY cd2.temperatura DESC, cd2.dt_hora DESC
         LIMIT 1
     ) AS hora_maxima,
-    MIN(cd.temperatura) AS temp_minima,
+    g.temp_minima,
     (
         SELECT TIME_FORMAT(cd3.dt_hora, '%H:%i')
         FROM coleta_dados cd3
-        WHERE cd3.fksensor = s.idsensor
-          AND DATE(cd3.dt_hora) = DATE(cd.dt_hora)
+        WHERE cd3.fksensor = g.idsensor
+          AND DATE(cd3.dt_hora) = g.dia
         ORDER BY cd3.temperatura ASC, cd3.dt_hora DESC
         LIMIT 1
     ) AS hora_minima
-FROM colmeia c
-JOIN sensor s ON s.fkcolmeia = c.idcolmeia AND s.tiposensor = 'interno'
-JOIN coleta_dados cd ON cd.fksensor = s.idsensor
-GROUP BY c.idcolmeia, c.codigo, s.idsensor, DATE(cd.dt_hora);
+FROM (
+    SELECT
+        c.idcolmeia,
+        c.codigo,
+        s.idsensor,
+        DATE(cd.dt_hora) AS dia,
+        MAX(cd.temperatura) AS temp_maxima,
+        MIN(cd.temperatura) AS temp_minima
+    FROM colmeia c
+    JOIN sensor s ON s.fkcolmeia = c.idcolmeia AND s.tiposensor = 'interno'
+    JOIN coleta_dados cd ON cd.fksensor = s.idsensor
+    GROUP BY c.idcolmeia, c.codigo, s.idsensor, DATE(cd.dt_hora)
+) AS g;
 
 SELECT * FROM vw_kpi_picos_temperatura
 WHERE idcolmeia = 1 AND dia = CURDATE();
@@ -176,31 +185,40 @@ WHERE idcolmeia = 1 AND dia = CURDATE();
 -- KPI 4: Picos de umidade (máxima, mínima e horários do dia)
 CREATE OR REPLACE VIEW vw_kpi_picos_umidade AS
 SELECT
-    c.idcolmeia,
-    c.codigo,
-    DATE(cd.dt_hora) AS dia,
-    MAX(cd.umidade) AS umid_maxima,
+    g.idcolmeia,
+    g.codigo,
+    g.dia,
+    g.umid_maxima,
     (
         SELECT TIME_FORMAT(cd2.dt_hora, '%H:%i')
         FROM coleta_dados cd2
-        WHERE cd2.fksensor = s.idsensor
-          AND DATE(cd2.dt_hora) = DATE(cd.dt_hora)
+        WHERE cd2.fksensor = g.idsensor
+          AND DATE(cd2.dt_hora) = g.dia
         ORDER BY cd2.umidade DESC, cd2.dt_hora DESC
         LIMIT 1
     ) AS hora_maxima,
-    MIN(cd.umidade) AS umid_minima,
+    g.umid_minima,
     (
         SELECT TIME_FORMAT(cd3.dt_hora, '%H:%i')
         FROM coleta_dados cd3
-        WHERE cd3.fksensor = s.idsensor
-          AND DATE(cd3.dt_hora) = DATE(cd.dt_hora)
+        WHERE cd3.fksensor = g.idsensor
+          AND DATE(cd3.dt_hora) = g.dia
         ORDER BY cd3.umidade ASC, cd3.dt_hora DESC
         LIMIT 1
     ) AS hora_minima
-FROM colmeia c
-JOIN sensor s ON s.fkcolmeia = c.idcolmeia AND s.tiposensor = 'interno'
-JOIN coleta_dados cd ON cd.fksensor = s.idsensor
-GROUP BY c.idcolmeia, c.codigo, s.idsensor, DATE(cd.dt_hora);
+FROM (
+    SELECT
+        c.idcolmeia,
+        c.codigo,
+        s.idsensor,
+        DATE(cd.dt_hora) AS dia,
+        MAX(cd.umidade) AS umid_maxima,
+        MIN(cd.umidade) AS umid_minima
+    FROM colmeia c
+    JOIN sensor s ON s.fkcolmeia = c.idcolmeia AND s.tiposensor = 'interno'
+    JOIN coleta_dados cd ON cd.fksensor = s.idsensor
+    GROUP BY c.idcolmeia, c.codigo, s.idsensor, DATE(cd.dt_hora)
+) AS g;
 
 SELECT * FROM vw_kpi_picos_umidade
 WHERE idcolmeia = 1 AND dia = CURDATE();

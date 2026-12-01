@@ -54,7 +54,7 @@
 
                 <div class="campo">
                     <label for="cpf">CNPJ</label>
-                    <input type="text" id="cnpj_input" placeholder="000.000.000-00">
+                    <input type="text" id="cnpj_input" placeholder="00.000.000/0000-00">
                 </div>
             </div>
             <div class="email">
@@ -132,8 +132,13 @@
       return false;
     }
 
+    if (cnpjVar.length != 14) {
+      alert("O CNPJ deve ter 14 números!");
+      return false;
+    }
+
     // Enviando o valor da nova input
-    fetch("http://127.0.0.1:3333/empresa/cadastrar", {
+    fetch("/empresa/cadastrar", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -151,7 +156,7 @@
         if (resposta.ok) {
           sessionStorage.COD_EMPRESA = codigoempresa;
 
-          fetch("http://127.0.0.1:3333/usuarios/cadastrar", {
+          fetch("/usuarios/cadastrar", {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
@@ -178,7 +183,9 @@
             });
 
         } else {
-          throw new Error("Houve um erro ao tentar realizar o cadastro!");
+          return resposta.text().then(function (texto) {
+            throw new Error("Houve um erro ao tentar realizar o cadastro! " + texto);
+          });
         }
       })
       .catch(function (erro) {

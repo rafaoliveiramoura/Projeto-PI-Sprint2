@@ -90,13 +90,13 @@
             return false;
         }
         else {
-            setInterval(sumirMensagem, 5000)
+            setTimeout(sumirMensagem, 5000)
         }
 
         console.log("FORM LOGIN: ", emailVar);
         console.log("FORM SENHA: ", senhaVar);
 
-        fetch("http://localhost:3333/usuarios/autenticar", {
+        fetch("/usuarios/autenticar", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
@@ -119,6 +119,8 @@
                     sessionStorage.ID_USUARIO = json.id;
                     if (json.idEndereco != null) {
                         sessionStorage.ID_ENDERECO = json.idEndereco;
+                    } else {
+                        sessionStorage.removeItem("ID_ENDERECO");
                     }
 
                     setTimeout(function () {
@@ -139,6 +141,7 @@
 
         }).catch(function (erro) {
             console.log(erro);
+            finalizarAguardar("Não foi possível conectar ao servidor.");
         })
 
         return false;
@@ -154,31 +157,5 @@
             mensagem_erro.innerHTML = texto;
         }
     }
-
-    async function validarlogin (){
-        const inputemail = ipt_email.value;
-        const inputsenha = ipt_senha.value;
-
-        const respostabanco = await fetch(`/buscar-senha ${inputemail}`)
-        const dados = await respostabanco.json()
-        const senhaBanco = dados.senha
-        
-        //validação se ele erra a senha mais de 3 vezes
-          if (inputsenha  == senhaBanco){
-            window.location.href = "./dashboard/cards.html"
-        } 
-         else {
-            for (let i = 0; i < 3; i++){
-                if (i < 3){
-                     alert(`Erro! Tentativa ${i}. Você ainda tem ${3 - i} tentativas.`);
-                    }else if(i == 3 ) {
-                        alert("Você errou a senha 3 vezes, tente novamente mais tarde.");
-                          window.location.href = "./login.html";
-                    }
-       }
-            
-        }
-       
-    } 
 
 </script>

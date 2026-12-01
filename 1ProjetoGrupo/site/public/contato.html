@@ -149,7 +149,7 @@
         } else if (mensagemContatoLet == '') {
           alert('Por favor, escreva sua mensagem!');
         } else {
-          const endpoint = (window.location.port === "3333") ? "/contato" : "http://localhost:3333/contato";
+          const endpoint = "/contato";
 
           fetch(endpoint, {
             method: "POST",

@@ -42,7 +42,7 @@ function listarColmeias(idEndereco) {
           LEFT JOIN coleta_dados cd
                  ON cd.fksensor = s.idsensor
                 AND cd.idcoleta = (SELECT MAX(ult.idcoleta) FROM coleta_dados ult WHERE ult.fksensor = s.idsensor)
-         WHERE c.fkendereco = ?
+         WHERE c.fkendereco = ? AND c.statuss = 1
          ORDER BY c.idcolmeia;`;
     return database.executar(instrucaoSQL, [idEndereco]);
 }

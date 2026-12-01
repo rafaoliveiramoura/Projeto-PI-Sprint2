@@ -2,9 +2,13 @@ const database = require("../database/config");
 
 function autenticar(email, senha) {
     var instrucaoSql = `
-        SELECT idusuario AS id, nome, email,
-        (SELECT idendereco FROM endereco WHERE fkenderecoempresa = fkcodempresa LIMIT 1) AS idEndereco
-        FROM usuario WHERE email = ? AND senha = ?;
+        SELECT f.idfuncionario AS id, f.nome, l.email, f.fkcodempresa AS codEmpresa,
+               (SELECT e.idendereco FROM endereco e
+                 WHERE e.fkenderecoempresa = f.fkcodempresa
+                 ORDER BY e.idendereco LIMIT 1) AS idEndereco
+          FROM login l
+          JOIN funcionario f ON f.idfuncionario = l.fkfuncionario
+         WHERE l.email = ? AND l.senha = ?;
     `;
     console.log("Executando a instrução SQL: \n" + instrucaoSql);
     return database.executar(instrucaoSql, [email, senha]);
@@ -17,31 +21,45 @@ function autenticarempres(emailempresa, codigo) {
 }
 
 function cadastrar(nome, email, senha, cpf, telefone, codEmpresa) {
-    // Cadastrando o admin da empresa
-    var instrucaoSql = `
-        INSERT INTO usuario (nome, email, senha, cpf, telefone, fkcodempresa) VALUES (?, ?, ?, ?, ?, ?);
+    var insertFuncionario = `
+        INSERT INTO funcionario (nome, cpf, telefone, fkcodempresa) VALUES (?, ?, ?, ?);
     `;
-    console.log("Executando a instrução SQL: \n" + instrucaoSql);
-    return database.executar(instrucaoSql, [nome, email, senha, cpf, telefone, codEmpresa]);
+    var insertLogin = `
+        INSERT INTO login (email, senha, fkfuncionario) VALUES (?, ?, ?);
+    `;
+    console.log("Executando a instrução SQL: \n" + insertFuncionario + insertLogin);
+
+    return database.executar(insertFuncionario, [nome, cpf, telefone, codEmpresa])
+        .then(function (resultado) {
+            var idFuncionario = resultado.insertId;
+
+            return database.executar(insertLogin, [email, senha, idFuncionario])
+                .then(function () {
+                    return { idFuncionario: idFuncionario, email: email };
+                })
+                .catch(function (erro) {
+                    return database.executar(`DELETE FROM funcionario WHERE idfuncionario = ?;`, [idFuncionario])
+                        .then(function () { throw erro; });
+                });
+        });
 }
 
-//Cadastro das empresas
 function cadastrarempres(nomeempresa, emailempresa, telefoneempresa, codigo, cnpj, razaosocial) {
     var entre = `INSERT INTO empresa (codempresa, nome_fantasia, razao_social, cnpj, email, telefone) VALUES (?, ?, ?, ?, ?, ?)`;
     console.log("Executando a instrução SQL: \n" + entre);
-    return database.executar(entre, [codigo, nomeempresa, razaosocial, cnpj, emailempresa, telefoneempresa]);
+    return database.executar(entre, [
+        codigo, nomeempresa, razaosocial, cnpj, emailempresa, telefoneempresa
+    ]);
 }
 
-//cadastro do endereço
 function cdastrarenderço(cep, rua, numero, bairro, cidade, estado, fkEmpresa) {
-    // 8 colunas -> 8 interrogações -> 8 valores (removido o fkEmpresa que valia 1)
-    var endereco = `INSERT INTO endereco (cep, logradouro, numero, complemento, bairro, cidade, estado, fkEnderecoEmpresa) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
+    var endereco = `INSERT INTO endereco (cep, logradouro, numero, complemento, bairro, cidade, estado, fkenderecoempresa) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
     console.log(`Inserindo o endereço: ${endereco}`);
     return database.executar(endereco, [cep, rua, numero, '', bairro, cidade, estado, fkEmpresa]);
 }
 
 function validarsenha(email) {
-    var instrucaoSql = `SELECT idusuario AS id, email, senha FROM usuario WHERE email = ?;`;
+    var instrucaoSql = `SELECT fkfuncionario AS id, email, senha FROM login WHERE email = ?;`;
     console.log("Executando a instrução SQL: \n" + instrucaoSql);
     return database.executar(instrucaoSql, [email]).then(function (resultado) {
         if (resultado.length > 0) {
