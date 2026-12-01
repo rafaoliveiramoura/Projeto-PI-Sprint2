@@ -69,7 +69,12 @@
     var estadoVar = estado.value;
 
     // O ID da empresa deve vir de algum lugar (ex: localStorage) para vincular o endereço
-    var fkEmpresa =  1;
+    var fkEmpresa = sessionStorage.COD_EMPRESA;
+    if (fkEmpresa == undefined) {
+      alert("Cadastre a empresa primeiro!");
+      window.location = "cadastroempresa.html";
+      return false;
+    }
 
     // Verificando se há algum campo em branco
     if (
@@ -103,7 +108,7 @@
         if (resposta.ok) {
           alert("Endereço salvo com sucesso!");
           setTimeout(() => {
-            window.location = "../login/logi.html"; // Redireciona para login após completar tudo
+            window.location = "login.html"; // Redireciona para login após completar tudo
           }, 2000);
         } else {
           throw new Error("Houve um erro ao tentar realizar o cadastro!");

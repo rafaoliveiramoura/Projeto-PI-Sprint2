@@ -174,35 +174,13 @@
       return false;
     }
 
-    // Enviando o valor da nova input
-    fetch("http://127.0.0.1:3333/usuarios/cadastrar", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        nomeServer: nomeVar,
-        emailServer: emailVar,
-        senhaServer: senhaVar,
-        cpfServer: cpfVar,
-        telefoneServer: telefoneVar
-      }),
-    })
-      .then(function (resposta) {
-        if (resposta.ok) {
-          alert("Cadastro realizado com sucesso! Redirecionando...");
-          setTimeout(() => {
-            window.location = "cadastroempresa.html";
-          }, 2000);
-        } else {
-          throw new Error("Houve um erro ao tentar realizar o cadastro!");
-        }
-      })
-      .catch(function (erro) {
-        console.log(`#ERRO: ${erro}`);
-        alert(erro.message);
-      });
+    sessionStorage.NOME_CADASTRO = nomeVar;
+    sessionStorage.EMAIL_CADASTRO = emailVar;
+    sessionStorage.SENHA_CADASTRO = senhaVar;
+    sessionStorage.CPF_CADASTRO = cpfVar;
+    sessionStorage.TELEFONE_CADASTRO = telefoneVar;
 
+    window.location = "cadastroempresa.html";
     return false;
   }
 

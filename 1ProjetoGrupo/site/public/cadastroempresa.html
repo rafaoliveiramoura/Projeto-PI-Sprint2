@@ -88,7 +88,7 @@
             </div>
             <div class="jconta">
                 <span>Já possui uma conta</span>
-                <button onclick="window.location.href='../login/logi.html'">
+                <button onclick="window.location.href='login.html'">
                     Entrar
                 </button>
             </div>
@@ -149,10 +149,34 @@
     })
       .then(function (resposta) {
         if (resposta.ok) {
-          alert("Cadastro realizado com sucesso! Redirecionando...");
-          setTimeout(() => {
-            window.location = "endereco.html";
-          }, 2000);
+          sessionStorage.COD_EMPRESA = codigoempresa;
+
+          fetch("http://127.0.0.1:3333/usuarios/cadastrar", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              nomeServer: sessionStorage.NOME_CADASTRO,
+              emailServer: sessionStorage.EMAIL_CADASTRO,
+              senhaServer: sessionStorage.SENHA_CADASTRO,
+              cpfServer: sessionStorage.CPF_CADASTRO,
+              telefoneServer: sessionStorage.TELEFONE_CADASTRO,
+              codEmpresaServer: codigoempresa
+            }),
+          })
+            .then(function (resposta2) {
+              if (resposta2.ok) {
+                alert("Cadastro realizado com sucesso!");
+                window.location = "endereco.html";
+              } else {
+                alert("A empresa foi cadastrada mas deu erro no usuario");
+              }
+            })
+            .catch(function (erro) {
+              console.log(erro);
+            });
+
         } else {
           throw new Error("Houve um erro ao tentar realizar o cadastro!");
         }

@@ -18,7 +18,7 @@ function autenticar(req, res) {
                             id: resultadoAutenticar[0].id,
                             email: resultadoAutenticar[0].email,
                             nome: resultadoAutenticar[0].nome,
-                            senha: resultadoAutenticar[0].senha,
+                            idEndereco: resultadoAutenticar[0].idEndereco,
                         });
                     } else if (resultadoAutenticar.length == 0) {
                         res.status(403).send("Email e/ou senha inválido(s)");
@@ -44,12 +44,12 @@ function autenticarempresa(req, res) {
     } else if (codigo == undefined) {
         res.status(400).send("Seu codigo não foi gerado");
     } else {
-        usuarioModel.autenticar(emailempresa, codigo)
+        usuarioModel.autenticarempres(emailempresa, codigo)
             .then(
                 function (resultadoAutenticar) {
                     if (resultadoAutenticar.length == 1) {
                         res.json({
-                            id: resultadoAutenticar[0].id,
+                            nome: resultadoAutenticar[0].nome_fantasia,
                             emailempresa: resultadoAutenticar[0].emailempresa,
                             codigo : resultadoAutenticar[0].codigo,
                         });
@@ -108,6 +108,7 @@ function cadastrar(req, res) {
     var senha = req.body.senhaServer;
     var cpf = req.body.cpfServer || ""; 
     let telefone = req.body.telefoneServer;
+    var codEmpresa = req.body.codEmpresaServer;
 
     if (nome == undefined) {
         res.status(400).send("Seu nome está undefined!");
@@ -116,9 +117,11 @@ function cadastrar(req, res) {
     } else if (senha == undefined) {
         res.status(400).send("Sua senha está undefined!");
     } else if (telefone == undefined) {
-        res.status(400).send("Sua telefone está undefined!");
+        res.status(400).send("Seu telefone está undefined!");
+    } else if (codEmpresa == undefined) {
+        res.status(400).send("O código da empresa está undefined!");
     } else {
-        usuarioModel.cadastrar(nome, email, senha, cpf, telefone)
+        usuarioModel.cadastrar(nome, email, senha, cpf, telefone, codEmpresa)
             .then(
                 function (resultado) {
                     res.json(resultado);
@@ -157,6 +160,8 @@ function cdastrarenderço(req, res) {
         res.status(400).send("Sua cidade esta indefinida");
     } else if (estado == undefined) {
         res.status(400).send("Seu estado esta indefinido");
+    } else if (fkEmpresa == undefined) {
+        res.status(400).send("O código da empresa está indefinido");
     } else {
         usuarioModel.cdastrarenderço(cep, rua, numero, bairro, cidade, estado, fkEmpresa)
             .then(
@@ -185,10 +190,6 @@ function cdastrarenderço(req, res) {
         res.status(500).json({erro: "Erro ao buscar senha no banco"})
     }
 }
-    
-    function listarUsuario (req,res){
-        res.json(resultado)
-    }
 
 module.exports = {
     autenticar,
@@ -196,6 +197,5 @@ module.exports = {
     cadastrarempresa, 
     autenticarempresa,
     cdastrarenderço,
-    validarsenha,
-    listarUsuario
+    validarsenha
 }
