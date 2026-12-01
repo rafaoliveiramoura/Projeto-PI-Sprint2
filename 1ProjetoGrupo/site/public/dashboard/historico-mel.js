@@ -1,4 +1,4 @@
-const ID_APIARIO = 1;
+const ID_APIARIO = sessionStorage.getItem("ID_ENDERECO") || 1;
 
 let coletasMelHistorico = [];
 let graficoMel = null;
