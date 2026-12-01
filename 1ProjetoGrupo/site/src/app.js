@@ -19,7 +19,6 @@ const usuarioroutes = require("./routes/usuarioroutes");
 const contatoroutes = require("./routes/contato");
 const dashboardroutes = require("./routes/dashboard");
 const coletaMelRouter = require("./routes/coletaMel");
-const kpiRouter = require("./routes/kpiteste");
 const dashGeralRoutes = require("./routes/dashGeral");
 
 // Registro das rotas da API
@@ -28,7 +27,6 @@ app.use("/contato", contatoroutes);
 app.use("/dashboard", dashboardroutes);
 app.use("/dashgeral", dashGeralRoutes);
 app.use("/coletaMel", coletaMelRouter);
-app.use("/kpi", kpiRouter);
 
 app.listen(PORT, () => {
     console.log(`

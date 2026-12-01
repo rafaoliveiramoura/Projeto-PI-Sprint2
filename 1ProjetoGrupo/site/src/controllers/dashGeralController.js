@@ -29,7 +29,7 @@ function kpi2(req, res){
     res.status(200).json(colAlerta);
 }
 
-function kpi3(res, req){
+function kpi3(req, res){
     let apiarioMonitorado = {
         qtd_colmeia: 10
     }
