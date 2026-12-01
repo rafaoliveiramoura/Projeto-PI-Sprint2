@@ -18,25 +18,15 @@ app.use(express.static(path.join(__dirname, "../public")));
 const usuarioroutes = require("./routes/usuarioroutes");
 const contatoroutes = require("./routes/contato");
 const dashboardroutes = require("./routes/dashboard");
-<<<<<<< HEAD
-=======
 const coletaMelRouter = require("./routes/coletaMel");
-const kpiRouter = require("./routes/kpiteste"); 
+const kpiRouter = require("./routes/kpiteste");
 const dashGeralRoutes = require("./routes/dashGeral");
->>>>>>> 1afa1db7b0a5b48733c0596d22c24fd759339d0e
 
 // Registro das rotas da API
 app.use("/", usuarioroutes);
 app.use("/contato", contatoroutes);
 app.use("/dashboard", dashboardroutes);
-<<<<<<< HEAD
-const coletaMelRouter = require("./routes/coletaMel");
-
-app.use("/", usuarioroutes);
-app.use("/contato", contatoroutes);
-=======
 app.use("/dashgeral", dashGeralRoutes);
->>>>>>> 1afa1db7b0a5b48733c0596d22c24fd759339d0e
 app.use("/coletaMel", coletaMelRouter);
 app.use("/kpi", kpiRouter);
 
@@ -50,6 +40,7 @@ app.listen(PORT, () => {
      .'  .--.  '.                       ╚══██╔══╝██╔════╝╚══██╔══╝██╔══██╗██║██╔══██╗
     /   /    \\   \\                         ██║   █████╗     ██║   ██████╔╝██║███████║
    ;   |  🐝  |   ;                        ██║   ██╔══╝     ██║   ██╔══██╗██║██╔══██║
+
    |    \\    /    |                        ██║   ███████╗   ██║   ██║  ██║██║██║  ██║
    ;     '──'     ;                        ╚═╝   ╚══════╝   ╚═╝   ╚═╝  ╚═╝╚═╝╚═╝  ╚═╝
     \\            /
@@ -58,4 +49,3 @@ app.listen(PORT, () => {
 =============================================================
 `);
 });
-
