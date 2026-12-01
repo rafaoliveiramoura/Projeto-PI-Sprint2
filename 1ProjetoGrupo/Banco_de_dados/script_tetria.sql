@@ -117,3 +117,18 @@ CREATE TABLE contato (
     mensagem VARCHAR(1048) NOT NULL,
     dtcontato DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+-- resposta do funcionário a cada alerta do histórico (resolvido ou não).
+-- o alerta é identificado pela colmeia + horário de início (no relógio do banco)
+CREATE TABLE IF NOT EXISTS resolucao_alerta (
+    idresolucao INT PRIMARY KEY AUTO_INCREMENT,
+    fkcolmeia INT NOT NULL,
+    inicio_alerta DATETIME NOT NULL,
+    situacao VARCHAR(10) NOT NULL,
+    resolvido TINYINT NOT NULL,
+    dt_resolucao DATETIME DEFAULT CURRENT_TIMESTAMP,
+    fkfuncionario INT,
+    CONSTRAINT ukResolucaoAlerta UNIQUE (fkcolmeia, inicio_alerta),
+    CONSTRAINT fkResolucaoColmeia FOREIGN KEY (fkcolmeia) REFERENCES colmeia(idcolmeia),
+    CONSTRAINT fkResolucaoFuncionario FOREIGN KEY (fkfuncionario) REFERENCES funcionario(idfuncionario)
+);

@@ -27,4 +27,12 @@ router.get("/leituras/:idEndereco", function (req, res) {
     dashboardController.leiturasDoPeriodo(req, res);
 });
 
+router.get("/resolucoes/:idEndereco", function (req, res) {
+    dashboardController.listarResolucoes(req, res);
+});
+
+router.post("/resolucoes", function (req, res) {
+    dashboardController.salvarResolucao(req, res);
+});
+
 module.exports = router;

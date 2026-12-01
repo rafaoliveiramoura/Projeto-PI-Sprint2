@@ -35,7 +35,8 @@ function listarColmeias(idEndereco) {
     var instrucaoSQL = `
         SELECT c.idcolmeia, c.codigo, s.idsensor,
                cd.temperatura, cd.umidade,
-               DATE_FORMAT(cd.dt_hora, '%Y-%m-%dT%H:%i:%s') AS dt_hora
+               DATE_FORMAT(cd.dt_hora, '%Y-%m-%dT%H:%i:%s') AS dt_hora,
+               TIMESTAMPDIFF(SECOND, cd.dt_hora, NOW()) AS segundos_atras
           FROM colmeia c
           LEFT JOIN sensor s
                  ON s.fkcolmeia = c.idcolmeia AND s.tiposensor = 'interno'
@@ -51,7 +52,8 @@ function listarColmeias(idEndereco) {
 function ultimaLeituraExterna(idEndereco) {
     var instrucaoSQL = `
         SELECT cd.temperatura, cd.umidade,
-               DATE_FORMAT(cd.dt_hora, '%Y-%m-%dT%H:%i:%s') AS dt_hora
+               DATE_FORMAT(cd.dt_hora, '%Y-%m-%dT%H:%i:%s') AS dt_hora,
+               TIMESTAMPDIFF(SECOND, cd.dt_hora, NOW()) AS segundos_atras
           FROM sensor s
           JOIN coleta_dados cd ON cd.fksensor = s.idsensor
          WHERE s.fkendereco_sexterno = ? AND s.tiposensor = 'externo'
@@ -113,6 +115,8 @@ function leiturasDoPeriodo(idEndereco, dias) {
     var instrucaoSQL = `
         SELECT s.fkcolmeia AS idcolmeia,
                DATE_FORMAT(FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(cd.dt_hora) / ?) * ?), '%Y-%m-%dT%H:%i:00') AS bloco,
+               -- idade do bloco calculada pelo próprio MySQL: o navegador não depende do fuso/relógio do banco
+               MAX(UNIX_TIMESTAMP() - FLOOR(UNIX_TIMESTAMP(cd.dt_hora) / ?) * ?) AS segundos_atras,
                ROUND(AVG(cd.temperatura), 1) AS temperatura,
                ROUND(AVG(cd.umidade), 0)     AS umidade
           FROM coleta_dados cd
@@ -120,12 +124,45 @@ function leiturasDoPeriodo(idEndereco, dias) {
           JOIN colmeia c ON c.idcolmeia = s.fkcolmeia
          WHERE c.fkendereco = ?
            AND cd.dt_hora >= DATE_SUB(NOW(), INTERVAL ? DAY)
+           AND cd.dt_hora <= NOW() -- ignora leituras com data no futuro (dados de teste)
          GROUP BY idcolmeia, bloco
          ORDER BY idcolmeia, bloco;`;
-    return database.executar(instrucaoSQL, [SEGUNDOS_POR_BLOCO, SEGUNDOS_POR_BLOCO, idEndereco, dias]);
+    return database.executar(instrucaoSQL, [SEGUNDOS_POR_BLOCO, SEGUNDOS_POR_BLOCO, SEGUNDOS_POR_BLOCO, SEGUNDOS_POR_BLOCO, idEndereco, dias]);
+}
+
+// respostas dos funcionários ("resolvido" / "não resolvido") dos alertas do apiário nos últimos N dias
+function listarResolucoes(idEndereco, dias) {
+    var instrucaoSQL = `
+        SELECT r.fkcolmeia AS idcolmeia,
+               DATE_FORMAT(r.inicio_alerta, '%Y-%m-%dT%H:%i:%s') AS inicio_alerta,
+               DATE_FORMAT(r.dt_resolucao, '%Y-%m-%dT%H:%i:%s')  AS dt_resolucao,
+               TIMESTAMPDIFF(SECOND, r.dt_resolucao, NOW())       AS segundos_atras,
+               r.situacao, r.resolvido, f.nome AS funcionario
+          FROM resolucao_alerta r
+          JOIN colmeia c ON c.idcolmeia = r.fkcolmeia
+          LEFT JOIN funcionario f ON f.idfuncionario = r.fkfuncionario
+         WHERE c.fkendereco = ?
+           AND r.dt_resolucao >= DATE_SUB(NOW(), INTERVAL ? DAY)
+         ORDER BY r.dt_resolucao;`;
+    return database.executar(instrucaoSQL, [idEndereco, dias]);
+}
+
+// grava (ou troca) a resposta do funcionário para um alerta
+function salvarResolucao(idColmeia, inicioAlerta, situacao, resolvido, idFuncionario) {
+    var instrucaoSQL = `
+        INSERT INTO resolucao_alerta (fkcolmeia, inicio_alerta, situacao, resolvido, fkfuncionario)
+        VALUES (?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+            situacao = VALUES(situacao),
+            resolvido = VALUES(resolvido),
+            fkfuncionario = VALUES(fkfuncionario),
+            dt_resolucao = NOW();`;
+    return database.executar(instrucaoSQL, [idColmeia, inicioAlerta, situacao, resolvido, idFuncionario]);
 }
 
 module.exports = {
+    listarResolucoes,
+    salvarResolucao,
     buscarConfig,
     salvarConfig,
     listarColmeias,

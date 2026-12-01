@@ -15,7 +15,7 @@ const INTERVALO_ALERTAS = 60 * 1000;       // recalcula o histórico de alertas 
 const PONTOS_TEMPO_REAL = 30;              // gráfico ao vivo mostra as últimas 30 leituras (~1 min)
 const MINUTOS_POR_BLOCO = 10;              // o back-end agrupa as leituras em blocos de 10 min
 const MINUTOS_SEM_LEITURA = 30;            // depois disso sem leitura o alerta é encerrado
-const tempoMinimoAlerta = 60;              // só vira alerta no histórico se durar mais que isso
+const tempoMinimoAlerta = MINUTOS_POR_BLOCO; // alerta encerrado só entra no histórico se durou pelo menos 1 bloco (10 min)
 
 let tempMin = 33;
 let tempMax = 36;
@@ -33,8 +33,10 @@ let externo = null;         // { temp, umid, dtHora }
 let situacoes = [];         // situação atual de cada colmeia (mesma ordem de "colmeias")
 let leiturasPeriodo = [];   // leituras usadas no histórico de alertas
 let historicoAlertas = [];
+let resolucoesAlertas = []; // respostas dos funcionários (tabela resolucao_alerta)
 let minutosEmAlerta = {};   // por id da colmeia
 let ultimaLeitura = null;
+let ultimaAtualizacao = null; // última vez que a página buscou os dados com sucesso
 let requisicaoMedidas = 0;  // evita que uma resposta antiga sobrescreva a mais nova
 let carregandoColmeias = false;
 let picosCarregados = { chave: null, quando: 0 }; // qual colmeia/dia já teve os picos buscados
@@ -42,6 +44,15 @@ let picosCarregados = { chave: null, quando: 0 }; // qual colmeia/dia já teve o
 // ---------------------------------------------------------------------
 //  Utilitários
 // ---------------------------------------------------------------------
+
+// converte a idade calculada pelo banco (segundos atrás) em data no relógio do navegador.
+// evita horários "no futuro" (ex.: "há -4h0-22") quando o MySQL está em outro fuso/relógio.
+function dataPelaIdade(segundosAtras, textoData) {
+  if (segundosAtras !== null && segundosAtras !== undefined) {
+    return new Date(Date.now() - Number(segundosAtras) * 1000);
+  }
+  return textoData ? new Date(textoData) : null;
+}
 
 function numero(valor) {
   if (valor === null || valor === undefined || valor === "") return null;
@@ -86,7 +97,7 @@ function formatarUmid(valor) {
 }
 
 function formatarTempo(minutos) {
-  minutos = Math.round(minutos);
+  minutos = Math.max(0, Math.round(minutos));
   if (minutos >= 24 * 60) {
     let dias = Math.floor(minutos / (24 * 60));
     return dias == 1 ? "1 dia" : dias + " dias";
@@ -154,20 +165,22 @@ function carregarColmeias() {
           nome: c.codigo,
           temp: numero(c.temperatura),
           umid: numero(c.umidade),
-          dtHora: c.dt_hora ? new Date(c.dt_hora) : null
+          dtHora: dataPelaIdade(c.segundos_atras, c.dt_hora)
         };
       });
 
       externo = dados && dados.externo ? {
         temp: numero(dados.externo.temperatura),
         umid: numero(dados.externo.umidade),
-        dtHora: new Date(dados.externo.dt_hora)
+        dtHora: dataPelaIdade(dados.externo.segundos_atras, dados.externo.dt_hora)
       } : null;
 
       ultimaLeitura = null;
       colmeias.concat(externo ? [externo] : []).forEach(function (c) {
         if (c.dtHora && (!ultimaLeitura || c.dtHora > ultimaLeitura)) ultimaLeitura = c.dtHora;
       });
+
+      ultimaAtualizacao = new Date();
 
       calcularSituacoes();
       atualizarUltimaLeitura();
@@ -176,6 +189,7 @@ function carregarColmeias() {
     })
     .catch(function (erro) {
       console.error("Erro ao buscar as colmeias:", erro);
+      atualizarUltimaLeitura();
     })
     .finally(function () {
       carregandoColmeias = false;
@@ -188,9 +202,17 @@ function diasDoPeriodo() {
 }
 
 function carregarAlertas() {
-  return buscarJson(`/dashboard/leituras/${ID_ENDERECO}?dias=${diasDoPeriodo()}`)
-    .then(function (leituras) {
-      leiturasPeriodo = leituras || [];
+  let dias = diasDoPeriodo();
+  return Promise.all([
+    buscarJson(`/dashboard/leituras/${ID_ENDERECO}?dias=${dias}`),
+    buscarJson(`/dashboard/resolucoes/${ID_ENDERECO}?dias=${dias}`).catch(function (erro) {
+      console.warn("Não foi possível buscar as respostas dos alertas:", erro);
+      return [];
+    })
+  ])
+    .then(function (resultados) {
+      leiturasPeriodo = resultados[0] || [];
+      resolucoesAlertas = resultados[1] || [];
       calcularHistoricoAlertas();
       if (select_colmeia.value == "todas") mostrarVisaoGeral();
     })
@@ -243,15 +265,65 @@ function calcularHistoricoAlertas() {
     porColmeia[l.idcolmeia].push(l);
   });
 
+  // respostas dos funcionários agrupadas por colmeia (já vêm em ordem de horário)
+  let respostasPorColmeia = {};
+  resolucoesAlertas.forEach(function (r) {
+    if (!respostasPorColmeia[r.idcolmeia]) respostasPorColmeia[r.idcolmeia] = [];
+    respostasPorColmeia[r.idcolmeia].push({
+      chave: r.inicio_alerta,               // identifica o alerta respondido
+      chaveData: r.dt_resolucao,            // horário da resposta (no relógio do banco)
+      quando: dataPelaIdade(r.segundos_atras, r.dt_resolucao),
+      resolvido: Number(r.resolvido) == 1,
+      situacao: r.situacao,
+      funcionario: r.funcionario
+    });
+  });
+
   Object.keys(porColmeia).forEach(function (id) {
     let aberto = null;
     let anterior = null;
+    let respostas = respostasPorColmeia[id] || [];
+    let proxima = 0; // próxima resposta a aplicar
+
+    // aplica o "Resolvido" do funcionário: o alerta é encerrado no horário da marcação.
+    // se a colmeia ainda estava fora do ideal, o problema não foi resolvido de verdade:
+    // um novo alerta abre na mesma hora e segue as leituras (fecha sozinho quando voltar ao ideal).
+    function aplicarResposta(r) {
+      let alvo = aberto && aberto.chave == r.chave ? aberto : null;
+      if (!alvo) {
+        // o alerta já tinha sido encerrado antes da marcação: só registra a resposta nele
+        let encerrado = historicoAlertas.find(function (a) {
+          return a.colmeia == Number(id) && a.chave == r.chave;
+        });
+        if (encerrado) encerrado.resposta = r;
+        return;
+      }
+
+      let fimDoBloco = alvo.fim;
+      alvo.fim = r.quando;
+      alvo.resposta = r;
+      fecharAlerta(alvo, false);
+      aberto = null;
+
+      if (fimDoBloco > r.quando) {
+        aberto = {
+          colmeia: Number(id), chave: r.chaveData, inicio: r.quando, fim: fimDoBloco, persistente: true,
+          situacao: alvo.ultimaSituacao, temp: alvo.ultimaTemp, umid: alvo.ultimaUmid,
+          ultimaSituacao: alvo.ultimaSituacao, ultimaTemp: alvo.ultimaTemp, ultimaUmid: alvo.ultimaUmid
+        };
+      }
+    }
 
     porColmeia[id].forEach(function (l) {
-      let inicio = new Date(l.bloco);
+      let inicio = dataPelaIdade(l.segundos_atras, l.bloco);
       let temp = numero(l.temperatura);
       let umid = numero(l.umidade);
       let situacao = classificar(temp, umid);
+
+      // respostas dadas antes deste bloco começar
+      while (proxima < respostas.length && respostas[proxima].quando <= inicio) {
+        aplicarResposta(respostas[proxima++]);
+      }
 
       // buraco grande sem leituras: encerra o alerta que estava aberto
       if (aberto && anterior && (inicio - anterior) / 60000 > MINUTOS_POR_BLOCO + MINUTOS_SEM_LEITURA) {
@@ -267,7 +339,7 @@ function calcularHistoricoAlertas() {
       }
 
       if (!aberto) {
-        aberto = { colmeia: Number(id), inicio: inicio, situacao: situacao, temp: temp, umid: umid };
+        aberto = { colmeia: Number(id), chave: l.bloco, inicio: inicio, situacao: situacao, temp: temp, umid: umid };
       }
       aberto.fim = new Date(inicio.getTime() + MINUTOS_POR_BLOCO * 60000);
       aberto.ultimaSituacao = situacao;
@@ -279,6 +351,11 @@ function calcularHistoricoAlertas() {
         aberto.umid = umid;
       }
     });
+
+    // respostas dadas depois do último bloco
+    while (proxima < respostas.length) {
+      aplicarResposta(respostas[proxima++]);
+    }
 
     let aindaAtivo = aberto && (agora - aberto.fim) / 60000 <= MINUTOS_SEM_LEITURA;
     fecharAlerta(aberto, aindaAtivo);
@@ -300,7 +377,9 @@ function fecharAlerta(periodo, emAndamento) {
     periodo.umid = periodo.ultimaUmid;
     minutosEmAlerta[periodo.colmeia] = periodo.duracao;
   }
-  if (periodo.duracao <= tempoMinimoAlerta) return;
+  // alertas em andamento sempre aparecem; os encerrados precisam ter durado o tempo mínimo
+  // (os que já foram marcados como resolvidos também ficam)
+  if (!emAndamento && !periodo.resposta && periodo.duracao < tempoMinimoAlerta) return;
   historicoAlertas.push(periodo);
 }
 
@@ -477,18 +556,59 @@ function mostrarHistoricoAlertas() {
 
     html += `<tr class="linha-clicavel" onclick="abrirColmeia(${alerta.colmeia})">
         <td class="hive-name">${nomeColmeia(alerta.colmeia)}</td>
-        <td><span class="status-badge ${classeCss(alerta.situacao)}">${alerta.situacao}</span></td>
+        <td><span class="status-badge ${classeCss(alerta.situacao)}${alerta.persistente ? " persistente" : ""}">${alerta.situacao}${alerta.persistente ? " · persistiu" : ""}</span></td>
         <td>${formatarInicio(alerta)}</td>
         <td>${formatarTempo(alerta.duracao)}${alerta.emAndamento ? " (em andamento)" : ""}</td>
         <td>${formatar(alerta.temp)} °C</td>
         <td>${formatarUmid(alerta.umid)}%</td>
+        <td onclick="event.stopPropagation()">${celulaResposta(alerta, a)}</td>
       </tr>`;
   }
 
   if (html == "") {
-    html = `<tr><td colspan="6" class="sem-alertas">Nenhum alerta neste filtro.</td></tr>`;
+    html = `<tr><td colspan="7" class="sem-alertas">Nenhum alerta neste filtro.</td></tr>`;
   }
   tabela_alertas.innerHTML = html;
+}
+
+// coluna "Resolvido?": botão para o funcionário marcar, ou quem já marcou
+function celulaResposta(alerta, indice) {
+  let r = alerta.resposta;
+  if (r) {
+    let quem = r.funcionario ? r.funcionario + " · " : "";
+    return `<span class="resposta-alerta resolvido" title="${quem}${formatarHora(r.quando)}">✓ Resolvido</span>`;
+  }
+  return `<button class="btn-resposta ok" title="Marcar como resolvido" onclick="marcarAlerta(${indice})">✓</button>`;
+}
+
+// se a colmeia continuar fora do ideal depois da marcação, um novo alerta aparece na hora
+function marcarAlerta(indice) {
+  let resolvido = true;
+  let alerta = historicoAlertas[indice];
+  if (!alerta || !alerta.chave) return;
+
+  let nome = nomeColmeia(alerta.colmeia);
+  if (!confirm(`Confirmar que o alerta da ${nome} foi resolvido?`)) return;
+
+  fetch("/dashboard/resolucoes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      idColmeia: alerta.colmeia,
+      inicioAlerta: alerta.chave,
+      situacao: alerta.situacao,
+      resolvido: resolvido,
+      idFuncionario: sessionStorage.getItem("ID_USUARIO")
+    })
+  })
+    .then(function (resposta) {
+      if (!resposta.ok) return resposta.text().then(function (t) { throw new Error(t); });
+      return carregarAlertas();
+    })
+    .catch(function (erro) {
+      console.error("Erro ao salvar a resposta do alerta:", erro);
+      alert("Não foi possível salvar a resposta do alerta.");
+    });
 }
 
 function mostrarColmeia(id) {
@@ -989,19 +1109,20 @@ window.addEventListener("storage", function(evento) {
 //  "Atualizado às" (horário da última leitura gravada no banco)
 // ---------------------------------------------------------------------
 
+//  mostra a hora da última vez que a página foi atualizada (busca no servidor com sucesso)
 function atualizarUltimaLeitura() {
-  if (!ultimaLeitura) {
+  if (!ultimaAtualizacao) {
     hora_leitura.innerHTML = "--:--";
     ultima_leitura.className = "ultima-leitura offline";
     return;
   }
 
-  let minutos = Math.floor((Date.now() - ultimaLeitura.getTime()) / 60000);
-  hora_leitura.innerHTML = ultimaLeitura.toLocaleTimeString("pt-BR");
+  let segundos = Math.floor((Date.now() - ultimaAtualizacao.getTime()) / 1000);
+  hora_leitura.innerHTML = ultimaAtualizacao.toLocaleTimeString("pt-BR");
 
-  if (minutos <= 12) {
+  if (segundos <= 10) {
     ultima_leitura.className = "ultima-leitura";
-  } else if (minutos <= 30) {
+  } else if (segundos <= 60) {
     ultima_leitura.className = "ultima-leitura atrasado";
   } else {
     ultima_leitura.className = "ultima-leitura offline";
@@ -1028,4 +1149,4 @@ carregarConfiguracoesDoBanco()
 
 setInterval(carregarColmeias, INTERVALO_ATUALIZACAO);
 setInterval(carregarAlertas, INTERVALO_ALERTAS);
-setInterval(atualizarUltimaLeitura, 30000);
+setInterval(atualizarUltimaLeitura, 5000);

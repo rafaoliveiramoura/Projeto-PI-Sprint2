@@ -41,9 +41,17 @@ const PERFIS_MOCK = [
     { idSensor: 8,  situacao: 'Atenção', temp: { alvo: 32.5, min: 32.2, max: 32.9 }, umid: { alvo: 55, min: 51, max: 60 } }, // um pouco fria
     { idSensor: 9,  situacao: 'Ideal',   temp: { alvo: 34.4, min: 33.4, max: 35.5 }, umid: { alvo: 54, min: 51, max: 60 } },
     { idSensor: 10, situacao: 'Ideal',   temp: { alvo: 35.0, min: 33.8, max: 35.9 }, umid: { alvo: 70, min: 63, max: 74 } },
-    { idSensor: 11, situacao: 'Externo', temp: { alvo: 27.0, min: 14.0, max: 38.0 }, umid: { alvo: 68, min: 35, max: 95 } }
+    { idSensor: 11, situacao: 'Externo', externo: true, temp: { alvo: 27.0, min: 14.0, max: 38.0 }, umid: { alvo: 68, min: 35, max: 95 } },
+
+    // empresa BM5UWWUT (inserts_BM5UWWUT.sql) - limites: ideal 33-36 °C / 50-70 %, risco < 30 ou > 38 °C / < 40 ou > 80 %
+    { idSensor: 15, situacao: 'Ideal',   temp: { alvo: 34.6, min: 33.6, max: 35.6 }, umid: { alvo: 60, min: 54, max: 66 } }, // CLM-001
+    { idSensor: 16, situacao: 'Risco',   temp: { alvo: 38.8, min: 38.3, max: 39.6 }, umid: { alvo: 55, min: 51, max: 60 } }, // CLM-002 superaquecida
+    { idSensor: 17, situacao: 'Risco',   temp: { alvo: 34.5, min: 33.6, max: 35.5 }, umid: { alvo: 37, min: 33, max: 39 } }, // CLM-003 seca
+    { idSensor: 19, situacao: 'Ideal',   temp: { alvo: 34.8, min: 33.8, max: 35.7 }, umid: { alvo: 62, min: 56, max: 67 } }, // CLM-101
+    { idSensor: 20, situacao: 'Atenção', temp: { alvo: 34.2, min: 33.4, max: 35.2 }, umid: { alvo: 74, min: 71, max: 78 } }, // CLM-102 úmida
+    { idSensor: 21, situacao: 'Externo', externo: true, temp: { alvo: 24.0, min: 14.0, max: 36.0 }, umid: { alvo: 65, min: 35, max: 95 } }, // Sítio
+    { idSensor: 22, situacao: 'Externo', externo: true, temp: { alvo: 23.0, min: 13.0, max: 35.0 }, umid: { alvo: 70, min: 35, max: 95 } }  // Fazenda
 ];
-const ID_SENSOR_EXTERNO_MOCK = 11;
 
 // estado atual de cada sensor (começa no alvo)
 const estadoMock = {};
@@ -71,7 +79,7 @@ function gerarLeiturasMock() {
 
     return perfis.map(p => {
         const estado = estadoMock[p.idSensor];
-        if (p.idSensor === ID_SENSOR_EXTERNO_MOCK) {
+        if (p.externo) {
             estado.temp = proximoValor(estado.temp, externo.temp, p.temp, 0.25);
             estado.umid = proximoValor(estado.umid, externo.umid, p.umid, 0.8);
         } else {
@@ -94,13 +102,40 @@ const serialMock = async (valoresSensorAnalogico, valoresSensorDigital) => {
 
     const poolBancoDados = criarPool();
 
+    // só simula os sensores que existem na tabela "sensor": um id inexistente faria o INSERT
+    // (que é um só para todos) falhar inteiro com erro de foreign key (fkColetaDadosSensor)
+    let sensoresNoBanco = null;
+    let avisoAnterior = '';
+    const atualizarSensores = async () => {
+        try {
+            const [linhas] = await poolBancoDados.query("SELECT idsensor FROM sensor WHERE statussensor = 'ativo'");
+            sensoresNoBanco = new Set(linhas.map(l => l.idsensor));
+
+            const faltando = PERFIS_MOCK.map(p => p.idSensor).filter(id => !sensoresNoBanco.has(id));
+            if (!MODO_MOCK && !sensoresNoBanco.has(ID_SENSOR_ARDUINO)) faltando.unshift(`${ID_SENSOR_ARDUINO} (Arduino)`);
+            const aviso = faltando.length
+                ? `Sensores sem cadastro (ou inativos) na tabela sensor, ignorados: ${faltando.join(', ')}`
+                : '';
+            if (aviso && aviso !== avisoAnterior) console.warn(aviso);
+            if (sensoresNoBanco.size === 0) console.warn("A tabela sensor está vazia: rode o inserts_tetria.sql no banco.");
+            avisoAnterior = aviso;
+        } catch (err) {
+            console.error("Erro ao buscar os sensores cadastrados:", err.message);
+        }
+    };
+    await atualizarSensores();
+    setInterval(atualizarSensores, 30000); // pega sensores cadastrados depois que a API subiu
+
     setInterval(async () => {
-        const leituras = gerarLeiturasMock();
+        const leituras = gerarLeiturasMock()
+            .filter(l => !sensoresNoBanco || sensoresNoBanco.has(l.idSensor));
+        if (leituras.length === 0) return;
 
         // o gráfico da própria API (index.html) mostra o sensor 1 (no híbrido quem alimenta é o Arduino)
-        if (MODO_MOCK) {
-            valoresSensorAnalogico.push(leituras[0].temperatura);
-            valoresSensorDigital.push(leituras[0].umidade);
+        const leituraSensor1 = leituras.find(l => l.idSensor === ID_SENSOR_ARDUINO);
+        if (MODO_MOCK && leituraSensor1) {
+            valoresSensorAnalogico.push(leituraSensor1.temperatura);
+            valoresSensorDigital.push(leituraSensor1.umidade);
         }
 
         console.log("Mock Data ->", leituras.map(l => `S${l.idSensor}: ${l.temperatura}°C ${l.umidade}%`).join(" | "));

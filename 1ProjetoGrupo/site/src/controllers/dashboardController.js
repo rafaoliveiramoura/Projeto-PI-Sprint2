@@ -118,7 +118,53 @@ function leiturasDoPeriodo(req, res) {
         });
 }
 
+// GET /dashboard/resolucoes/:idEndereco?dias=7 -> respostas dos funcionários aos alertas
+function listarResolucoes(req, res) {
+    var idEndereco = req.params.idEndereco;
+    var dias = Number(req.query.dias) || 7;
+    dias = Math.min(Math.max(dias, 1), 366);
+
+    dashboardModel.listarResolucoes(idEndereco, dias)
+        .then(function (resultado) {
+            res.status(200).json(resultado);
+        })
+        .catch(function (erro) {
+            console.log(erro);
+            res.status(500).json(erro.sqlMessage || erro);
+        });
+}
+
+// POST /dashboard/resolucoes -> { idColmeia, inicioAlerta, situacao, resolvido, idFuncionario }
+function salvarResolucao(req, res) {
+    var idColmeia = Number(req.body.idColmeia);
+    var inicioAlerta = String(req.body.inicioAlerta || "");
+    var situacao = req.body.situacao;
+    var resolvido = req.body.resolvido ? 1 : 0;
+    var idFuncionario = Number(req.body.idFuncionario) || null;
+
+    if (!Number.isInteger(idColmeia) || idColmeia <= 0) {
+        return res.status(400).send("Colmeia inválida!");
+    }
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(inicioAlerta)) {
+        return res.status(400).send("Início do alerta inválido!");
+    }
+    if (situacao != "Risco" && situacao != "Atenção") {
+        return res.status(400).send("Situação inválida!");
+    }
+
+    dashboardModel.salvarResolucao(idColmeia, inicioAlerta.replace("T", " "), situacao, resolvido, idFuncionario)
+        .then(function (resultado) {
+            res.status(200).json(resultado);
+        })
+        .catch(function (erro) {
+            console.log(erro);
+            res.status(500).json(erro.sqlMessage || erro);
+        });
+}
+
 module.exports = {
+    listarResolucoes,
+    salvarResolucao,
     buscarConfig,
     salvarConfig,
     listarColmeias,

@@ -106,45 +106,45 @@ INSERT INTO sensor (nome, tiposensor, dtinstalacao, statussensor, fkcolmeia, fke
 ('DHT11 - Colmeia 12', 'interno', '2026-01-12 09:05:00', 'ativo', 12, NULL),
 ('DHT11 - Externo Apiário 2', 'externo', '2026-01-12 09:10:00', 'ativo', NULL, 2);
 
--- Histórico do dia para Colmeia 01 (Sensor 1) - gera picos e gráfico
+-- Histórico das últimas 21h para Colmeia 01 (Sensor 1) - relativo a NOW() para nunca ficar no futuro
 INSERT INTO coleta_dados (temperatura, umidade, dt_hora, fksensor) VALUES
-(34.20, 65.00, TIMESTAMP(CURDATE(), '00:00:00'), 1),
-(33.90, 66.00, TIMESTAMP(CURDATE(), '03:00:00'), 1),
-(33.60, 67.00, TIMESTAMP(CURDATE(), '06:00:00'), 1),
-(34.30, 64.00, TIMESTAMP(CURDATE(), '09:00:00'), 1),
-(35.20, 61.00, TIMESTAMP(CURDATE(), '12:00:00'), 1),
-(35.60, 60.00, TIMESTAMP(CURDATE(), '15:00:00'), 1),
-(35.10, 62.00, TIMESTAMP(CURDATE(), '18:00:00'), 1),
-(34.90, 63.00, TIMESTAMP(CURDATE(), '20:42:00'), 1);
+(34.20, 65.00, DATE_SUB(NOW(), INTERVAL 21 HOUR), 1),
+(33.90, 66.00, DATE_SUB(NOW(), INTERVAL 18 HOUR), 1),
+(33.60, 67.00, DATE_SUB(NOW(), INTERVAL 15 HOUR), 1),
+(34.30, 64.00, DATE_SUB(NOW(), INTERVAL 12 HOUR), 1),
+(35.20, 61.00, DATE_SUB(NOW(), INTERVAL 9 HOUR), 1),
+(35.60, 60.00, DATE_SUB(NOW(), INTERVAL 6 HOUR), 1),
+(35.10, 62.00, DATE_SUB(NOW(), INTERVAL 3 HOUR), 1),
+(34.90, 63.00, NOW(), 1);
 
 -- Histórico do dia para Sensor Externo do Apiário 1 (Sensor 11)
 INSERT INTO coleta_dados (temperatura, umidade, dt_hora, fksensor) VALUES
-(29.20, 74.00, TIMESTAMP(CURDATE(), '00:00:00'), 11),
-(28.60, 76.00, TIMESTAMP(CURDATE(), '03:00:00'), 11),
-(28.00, 78.00, TIMESTAMP(CURDATE(), '06:00:00'), 11),
-(30.40, 71.00, TIMESTAMP(CURDATE(), '09:00:00'), 11),
-(32.60, 64.00, TIMESTAMP(CURDATE(), '12:00:00'), 11),
-(33.80, 60.00, TIMESTAMP(CURDATE(), '15:00:00'), 11),
-(32.10, 65.00, TIMESTAMP(CURDATE(), '18:00:00'), 11),
-(30.50, 70.00, TIMESTAMP(CURDATE(), '20:42:00'), 11);
+(29.20, 74.00, DATE_SUB(NOW(), INTERVAL 21 HOUR), 11),
+(28.60, 76.00, DATE_SUB(NOW(), INTERVAL 18 HOUR), 11),
+(28.00, 78.00, DATE_SUB(NOW(), INTERVAL 15 HOUR), 11),
+(30.40, 71.00, DATE_SUB(NOW(), INTERVAL 12 HOUR), 11),
+(32.60, 64.00, DATE_SUB(NOW(), INTERVAL 9 HOUR), 11),
+(33.80, 60.00, DATE_SUB(NOW(), INTERVAL 6 HOUR), 11),
+(32.10, 65.00, DATE_SUB(NOW(), INTERVAL 3 HOUR), 11),
+(30.50, 70.00, NOW(), 11);
 
 -- Leituras das demais colmeias do Apiário 1 (3 em Risco, 2 em Atenção, 5 Ideal contando Colmeia 01)
 INSERT INTO coleta_dados (temperatura, umidade, dt_hora, fksensor) VALUES
-(38.90, 71.00, TIMESTAMP(CURDATE(), '20:42:00'), 2),   -- Colmeia 02 - Risco
-(36.90, 62.00, TIMESTAMP(CURDATE(), '20:42:00'), 3),   -- Colmeia 03 - Atenção
-(31.50, 55.00, TIMESTAMP(CURDATE(), '20:42:00'), 4),   -- Colmeia 04 - Risco
-(34.10, 58.00, TIMESTAMP(CURDATE(), '20:42:00'), 5),   -- Colmeia 05 - Ideal
-(34.70, 79.00, TIMESTAMP(CURDATE(), '20:42:00'), 6),   -- Colmeia 06 - Atenção
-(35.60, 69.00, TIMESTAMP(CURDATE(), '20:42:00'), 7),   -- Colmeia 07 - Ideal
-(38.90, 78.00, TIMESTAMP(CURDATE(), '20:42:00'), 8),   -- Colmeia 08 - Risco
-(34.20, 54.00, TIMESTAMP(CURDATE(), '20:42:00'), 9),   -- Colmeia 09 - Ideal
-(35.50, 73.00, TIMESTAMP(CURDATE(), '20:42:00'), 10);  -- Colmeia 10 - Ideal
+(38.90, 71.00, NOW(), 2),   -- Colmeia 02 - Risco
+(36.90, 62.00, NOW(), 3),   -- Colmeia 03 - Atenção
+(31.50, 55.00, NOW(), 4),   -- Colmeia 04 - Risco
+(34.10, 58.00, NOW(), 5),   -- Colmeia 05 - Ideal
+(34.70, 79.00, NOW(), 6),   -- Colmeia 06 - Atenção
+(35.60, 69.00, NOW(), 7),   -- Colmeia 07 - Ideal
+(38.90, 78.00, NOW(), 8),   -- Colmeia 08 - Risco
+(34.20, 54.00, NOW(), 9),   -- Colmeia 09 - Ideal
+(35.50, 73.00, NOW(), 10);  -- Colmeia 10 - Ideal
 
 -- Leituras do Apiário 2 (Sensores 12, 13 e 14)
 INSERT INTO coleta_dados (temperatura, umidade, dt_hora, fksensor) VALUES
-(34.50, 64.00, TIMESTAMP(CURDATE(), '20:42:00'), 12),
-(37.20, 68.00, TIMESTAMP(CURDATE(), '20:42:00'), 13),
-(29.80, 72.00, TIMESTAMP(CURDATE(), '20:42:00'), 14);
+(34.50, 64.00, NOW(), 12),
+(37.20, 68.00, NOW(), 13),
+(29.80, 72.00, NOW(), 14);
 
 INSERT INTO contato (solicitante, empresa, motivo, email, mensagem) VALUES
 ('Fernanda Costa', 'Apiário Bom Néctar', 'Orçamento', 'fernanda@bomnectar.com.br', 'Gostaria de um orçamento para monitorar 40 colmeias em dois apiários.'),
