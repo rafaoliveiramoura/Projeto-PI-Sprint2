@@ -20,13 +20,13 @@ function autenticarempres (emailempresa, codigo){
 function cadastrar(nome, email, senha, cpf, telefone) {
     console.log("ACESSO O USUARIO MODEL \n \n\t\t >> Se aqui der erro de 'Error: connect ECONNREFUSED',\n \t\t >> verifique suas credenciais de acesso ao banco\n \t\t >> e se o servidor de seu BD está rodando corretamente. \n\n function cadastrar():", nome, email, senha, cpf, telefone);
 
-    // Cadasatrando o admin da empresa
+    // Cadastrando o admin da empresa
     var instrucaoSql = `
-        INSERT INTO users (nome, email, senha, cpf, telefone) VALUES ('${nome}', '${email}', '${senha}', '${cpf}', '${telefone}');
+        INSERT INTO funcionario (nome, email, senha, cpf, telefone, fkcodempresa) VALUES (?, ?, ?, ?, ?, ?,?,?);
     `;
     console.log("Executando a instrução SQL: \n" + instrucaoSql);
-    return database.executar(instrucaoSql);
-};
+    return database.executar(instrucaoSql, [nome, email, senha, cpf, telefone, '12345678',1,1]);
+}
 
 //Cadastro das empresas
 function cadastrarempres (nomeempresa, emailempresa, telefoneempresa, codigo, cnpj, razaosocial){
@@ -37,9 +37,10 @@ function cadastrarempres (nomeempresa, emailempresa, telefoneempresa, codigo, cn
 
 //cadastro do endereço
 function cdastrarenderço(cep, rua, numero, bairro, cidade, estado, fkEmpresa){
-    var endereco = `INSERT INTO endereco (cep, logradouro, numero, bairro, cidade, estado, fkEnderecoEmpresa) VALUES ('${cep}', '${rua}', '${numero}', '${bairro}', '${cidade}', '${estado}', ${fkEmpresa})`
-    console.log(`Inserindo o endereço: ${endereco}`)
-    return database.executar(endereco);
+    // 8 colunas -> 8 interrogações -> 8 valores (removido o fkEmpresa que valia 1)
+    var endereco = `INSERT INTO endereco (cep, logradouro, numero, complemento, bairro, cidade, estado, fkEnderecoEmpresa) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
+    console.log(`Inserindo o endereço: ${endereco}`);
+    return database.executar(endereco, [cep, rua, numero, 'Teste', bairro, cidade, estado, '12345678']);
 }
  async function validarsenha(id, email, senha) {
     console.log("Se der erro aqui verifique o bd")
